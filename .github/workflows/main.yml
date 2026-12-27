@@ -23,13 +23,17 @@ jobs:
         with:
           gradle-version: 8.12
 
-      - name: Unzip if zip uploaded
+      - name: Unzip & resolve Fabric API for 1.21.11
         run: |
           set -e
           if [ ! -f build.gradle ] && [ -f xevra-smp-1.21.11-mojang.zip ]; then
             unzip -o xevra-smp-1.21.11-mojang.zip -d .
           fi
-          ls -la
+          API_VER=$(curl -fsSL https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml | grep -oE '<version>[^<]+\+1\.21\.11</version>' | sed -E 's/<[^>]+>//g' | tail -n 1)
+          test -n "$API_VER"
+          echo "Using Fabric API: $API_VER"
+          sed -i "s/^fabric_version=.*/fabric_version=$API_VER/" gradle.properties
+          cat gradle.properties
 
       - name: Build Fabric 1.21.11 JAR
         run: |
