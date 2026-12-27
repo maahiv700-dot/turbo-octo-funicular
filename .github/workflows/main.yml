@@ -23,7 +23,7 @@ jobs:
         with:
           gradle-version: 8.14
 
-      - name: Unzip & apply Fabric 1.21.11 Mojang config
+      - name: Unzip & apply Fabric 1.21.11 Mojang config (Loom 1.13.3)
         run: |
           set -e
           if [ ! -f build.gradle ] && [ -f xevra-smp-1.21.11-mojang.zip ]; then
@@ -39,7 +39,7 @@ jobs:
 
           cat <<'EOF' > build.gradle
           plugins {
-              id 'fabric-loom' version '1.11-SNAPSHOT'
+              id 'fabric-loom' version '1.13.3'
               id 'maven-publish'
           }
 
