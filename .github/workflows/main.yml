@@ -23,17 +23,28 @@ jobs:
         with:
           gradle-version: 8.12
 
-      - name: Unzip & resolve Fabric API for 1.21.11
+      - name: Unzip, clean Loom cache & resolve Fabric API for 1.21.11
         run: |
           set -e
           if [ ! -f build.gradle ] && [ -f xevra-smp-1.21.11-mojang.zip ]; then
             unzip -o xevra-smp-1.21.11-mojang.zip -d .
           fi
+
+          rm -rf .gradle/loom-cache ~/.gradle/caches/fabric-loom
+
           API_VER=$(curl -fsSL https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml | grep -oE '<version>[^<]+\+1\.21\.11</version>' | sed -E 's/<[^>]+>//g' | tail -n 1)
           test -n "$API_VER"
           echo "Using Fabric API: $API_VER"
           sed -i "s/^fabric_version=.*/fabric_version=$API_VER/" gradle.properties
+
+          LOOM_VER=$(curl -fsSL https://maven.fabricmc.net/net/fabricmc/fabric-loom/fabric-loom.gradle.plugin/maven-metadata.xml | grep -oE '<version>[^<]+</version>' | sed -E 's/<[^>]+>//g' | grep -E '^1\.(10|11|12)\.' | tail -n 1 || true)
+          if [ -n "$LOOM_VER" ]; then
+            echo "Using Fabric Loom: $LOOM_VER"
+            sed -i "s/id 'fabric-loom' version '[^']*'/id 'fabric-loom' version '$LOOM_VER'/" build.gradle
+          fi
+
           cat gradle.properties
+          cat build.gradle
 
       - name: Build Fabric 1.21.11 JAR
         run: |
