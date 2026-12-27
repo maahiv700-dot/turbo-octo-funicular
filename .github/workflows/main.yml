@@ -21,9 +21,9 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.12
+          gradle-version: 8.14
 
-      - name: Unzip & apply guaranteed Fabric 1.21.11 fix
+      - name: Unzip & apply Fabric 1.21.11 Mojang config
         run: |
           set -e
           if [ ! -f build.gradle ] && [ -f xevra-smp-1.21.11-mojang.zip ]; then
@@ -37,7 +37,6 @@ jobs:
           echo "Resolved Fabric API: $API_VER"
           sed -i "s/^fabric_version=.*/fabric_version=$API_VER/" gradle.properties
 
-          # Rewrite build.gradle cleanly with Mojang mappings + javadoc bypass
           cat <<'EOF' > build.gradle
           plugins {
               id 'fabric-loom' version '1.11-SNAPSHOT'
@@ -91,7 +90,7 @@ jobs:
         run: |
           set -e
           if [ ! -f ./gradlew ]; then
-            gradle wrapper --gradle-version 8.12 --no-daemon
+            gradle wrapper --gradle-version 8.14 --no-daemon
           fi
           chmod +x ./gradlew
           ./gradlew build --no-daemon --stacktrace
