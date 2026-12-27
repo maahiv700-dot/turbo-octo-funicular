@@ -30,8 +30,6 @@ jobs:
             unzip -o xevra-smp-1.21.11-mojang.zip -d .
           fi
 
-          rm -rf .gradle/loom-cache ~/.gradle/caches/fabric-loom
-
           API_VER=$(curl -fsSL https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml | grep -oE '<version>[^<]+\+1\.21\.11</version>' | sed -E 's/<[^>]+>//g' | tail -n 1)
           test -n "$API_VER"
           echo "Resolved Fabric API: $API_VER"
@@ -83,8 +81,47 @@ jobs:
           }
           EOF
 
-          cat gradle.properties
-          cat build.gradle
+          cat <<'EOF' > src/main/java/com/xevrasmp/XevraSmpClient.java
+          package com.xevrasmp;
+
+          import com.mojang.blaze3d.platform.InputConstants;
+          import com.xevrasmp.config.SmpConfig;
+          import com.xevrasmp.farm.FarmBlueprintManager;
+          import com.xevrasmp.gui.SmpClickGuiScreen;
+          import com.xevrasmp.scan.ChunkXRayScanner;
+          import net.fabricmc.api.ClientModInitializer;
+          import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+          import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+          import net.minecraft.client.KeyMapping;
+          import org.lwjgl.glfw.GLFW;
+
+          public class XevraSmpClient implements ClientModInitializer {
+              public static final SmpConfig CONFIG = new SmpConfig();
+              public static final ChunkXRayScanner SCANNER = new ChunkXRayScanner();
+              public static final FarmBlueprintManager FARM_MANAGER = new FarmBlueprintManager();
+
+              private static KeyMapping openGuiKey;
+
+              @Override
+              public void onInitializeClient() {
+                  openGuiKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                      "key.xevrasmp.open_gui",
+                      InputConstants.Type.KEYSYM,
+                      GLFW.GLFW_KEY_RIGHT_SHIFT,
+                      KeyMapping.Category.MISC
+                  ));
+
+                  ClientTickEvents.END_CLIENT_TICK.register(client -> {
+                      while (openGuiKey.consumeClick()) {
+                          if (client.screen == null) {
+                              client.setScreen(new SmpClickGuiScreen());
+                          }
+                      }
+                      SCANNER.tick(client, CONFIG);
+                  });
+              }
+          }
+          EOF
 
       - name: Build Fabric 1.21.11 JAR
         run: |
