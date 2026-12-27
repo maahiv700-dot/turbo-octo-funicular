@@ -23,7 +23,7 @@ jobs:
         with:
           gradle-version: 8.12
 
-      - name: Unzip, clean Loom cache & resolve Fabric API for 1.21.11
+      - name: Unzip & apply guaranteed Fabric 1.21.11 fix
         run: |
           set -e
           if [ ! -f build.gradle ] && [ -f xevra-smp-1.21.11-mojang.zip ]; then
@@ -34,14 +34,55 @@ jobs:
 
           API_VER=$(curl -fsSL https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml | grep -oE '<version>[^<]+\+1\.21\.11</version>' | sed -E 's/<[^>]+>//g' | tail -n 1)
           test -n "$API_VER"
-          echo "Using Fabric API: $API_VER"
+          echo "Resolved Fabric API: $API_VER"
           sed -i "s/^fabric_version=.*/fabric_version=$API_VER/" gradle.properties
 
-          LOOM_VER=$(curl -fsSL https://maven.fabricmc.net/net/fabricmc/fabric-loom/fabric-loom.gradle.plugin/maven-metadata.xml | grep -oE '<version>[^<]+</version>' | sed -E 's/<[^>]+>//g' | grep -E '^1\.(10|11|12)\.' | tail -n 1 || true)
-          if [ -n "$LOOM_VER" ]; then
-            echo "Using Fabric Loom: $LOOM_VER"
-            sed -i "s/id 'fabric-loom' version '[^']*'/id 'fabric-loom' version '$LOOM_VER'/" build.gradle
-          fi
+          # Rewrite build.gradle cleanly with Mojang mappings + javadoc bypass
+          cat <<'EOF' > build.gradle
+          plugins {
+              id 'fabric-loom' version '1.11-SNAPSHOT'
+              id 'maven-publish'
+          }
+
+          version = project.mod_version
+          group = project.maven_group
+
+          base {
+              archivesName = project.archives_base_name
+          }
+
+          repositories {
+              mavenCentral()
+          }
+
+          loom {
+              enableModProvidedJavadoc = false
+          }
+
+          dependencies {
+              minecraft "com.mojang:minecraft:${project.minecraft_version}"
+              mappings loom.officialMojangMappings()
+              modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+              modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+          }
+
+          processResources {
+              inputs.property "version", project.version
+              filesMatching("fabric.mod.json") {
+                  expand "version": project.version
+              }
+          }
+
+          tasks.withType(JavaCompile).configureEach {
+              it.options.release = 21
+          }
+
+          java {
+              withSourcesJar()
+              sourceCompatibility = JavaVersion.VERSION_21
+              targetCompatibility = JavaVersion.VERSION_21
+          }
+          EOF
 
           cat gradle.properties
           cat build.gradle
